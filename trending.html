@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pyyzzang Music - Backend Trending API</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; display: flex; flex-direction: column; align-items: center; padding: 2rem; background-color: #121212; color: #ffffff; }
+        .container { background: #1e1e1e; padding: 2rem; border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.6); text-align: center; width: 100%; max-width: 1000px; border: 1px solid #333; }
+        h1 { color: #ff0000; font-size: 2.2rem; letter-spacing: -1px; margin-bottom: 1.5rem; }
+        .api-info { background: #000; color: #0f0; padding: 10px; border-radius: 8px; font-family: monospace; font-size: 13px; margin-bottom: 30px; border: 1px solid #333; }
+        
+        h3 { text-align: left; border-left: 4px solid #ff0000; padding-left: 10px; margin-bottom: 20px; font-size: 1.1rem; }
+        .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 15px; }
+        
+        .card { background: #2a2a2a; border: 1px solid #333; padding: 10px; border-radius: 8px; cursor: pointer; transition: all 0.3s; text-align: left; }
+        .card:hover { transform: translateY(-5px); border-color: #ff0000; background: #333; box-shadow: 0 5px 15px rgba(255,0,0,0.3); }
+        .card img { width: 100%; border-radius: 4px; margin-bottom: 8px; }
+        .card-title { font-weight: bold; font-size: 0.8rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; height: 2.2rem; line-height: 1.1rem; color: #efefef; }
+        .card-info { font-size: 0.7rem; color: #888; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+        .more-btn-container { text-align: center; margin-top: 30px; }
+        .btn-more { background: #ff0000; color: #fff; border: none; padding: 12px 40px; border-radius: 25px; font-size: 0.9rem; font-weight: bold; cursor: pointer; transition: background 0.2s; }
+        .btn-more:hover { background: #cc0000; }
+        .btn-more:disabled { background: #444; cursor: not-allowed; }
+
+        #status { margin-bottom: 15px; font-size: 0.9rem; color: #aaa; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Pyyzzang Music</h1>
+        <div class="api-info">Target API: http://127.0.0.1:8000/Music/TrendingMusic/</div>
+        
+        <div id="status">데이터를 불러오는 중...</div>
+
+        <section style="width: 100%;">
+            <h3>🔥 Django 백엔드에서 가져온 인기 음악</h3>
+            <div id="items-grid" class="grid"></div>
+            <div class="more-btn-container">
+                <button id="load-more" class="btn-more" onclick="fetchTrending(true)" style="display: none;">더보기 ▽</button>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        let nextPageToken = "";
+        const API_URL = "http://127.0.0.1:8000/Music/TrendingMusic/";
+
+        async function fetchTrending(isMore = false) {
+            const grid = document.getElementById('items-grid');
+            const status = document.getElementById('status');
+            const loadMoreBtn = document.getElementById('load-more');
+
+            if (!isMore) {
+                grid.innerHTML = '';
+                status.innerText = "백엔드 서버와 통신 중...";
+            } else {
+                loadMoreBtn.disabled = true;
+                loadMoreBtn.innerText = "불러오는 중...";
+            }
+
+            try {
+                let url = `${API_URL}?maxResults=20`;
+                if (isMore && nextPageToken) {
+                    url += `&pageToken=${nextPageToken}`;
+                }
+
+                const response = await fetch(url);
+                const data = await response.json();
+
+                if (data.Result === "Success") {
+                    status.innerText = `총 ${data.Items.length}개의 항목을 불러왔습니다.`;
+                    nextPageToken = data.NextPageToken || "";
+                    
+                    data.Items.forEach(item => {
+                        const card = document.createElement('div');
+                        card.className = 'card';
+                        const thumb = item.snippet.thumbnails.medium ? item.snippet.thumbnails.medium.url : item.snippet.thumbnails.default.url;
+                        const viewCount = item.statistics ? parseInt(item.statistics.viewCount).toLocaleString() : "0";
+                        
+                        card.innerHTML = `
+                            <img src="${thumb}" alt="thumb">
+                            <div class="card-title" title="${item.snippet.title}">${item.snippet.title}</div>
+                            <div class="card-info">
+                                <div>${item.snippet.channelTitle}</div>
+                                <div style="color:#ff4444; margin-top:2px;">조회수 ${viewCount}회</div>
+                            </div>
+                        `;
+                        grid.appendChild(card);
+                    });
+
+                    loadMoreBtn.style.display = nextPageToken ? 'inline-block' : 'none';
+                    loadMoreBtn.disabled = false;
+                    loadMoreBtn.innerText = "더보기 ▽";
+                } else {
+                    status.innerText = "데이터 로드 실패: " + data.Message;
+                    status.style.color = "#ff0000";
+                }
+            } catch (err) {
+                status.innerText = "에러 발생: 백엔드 서버가 실행 중인지 확인하세요.";
+                status.style.color = "#ff0000";
+                console.error(err);
+            }
+        }
+
+        // 페이지 로드 시 즉시 실행
+        window.onload = () => fetchTrending();
+    </script>
+</body>
+</html>
